@@ -364,3 +364,40 @@ fn auth_status_reports_an_environment_override_without_printing_the_key() {
         json!({ "source": "environment" })
     );
 }
+
+#[test]
+fn json_output_is_compact_by_default_and_pretty_with_either_global_flag() {
+    let cases: &[(&[&str], &str)] = &[
+        (&["auth", "status"], "{\"source\":\"environment\"}\n"),
+        (
+            &["--pretty-print", "auth", "status"],
+            "{\n  \"source\": \"environment\"\n}\n",
+        ),
+        (
+            &["auth", "status", "--pretty-print"],
+            "{\n  \"source\": \"environment\"\n}\n",
+        ),
+        (
+            &["--pp", "auth", "status"],
+            "{\n  \"source\": \"environment\"\n}\n",
+        ),
+        (
+            &["auth", "status", "--pp"],
+            "{\n  \"source\": \"environment\"\n}\n",
+        ),
+    ];
+    for (args, expected) in cases {
+        let output = Command::new(env!("CARGO_BIN_EXE_jinxxy"))
+            .args(*args)
+            .env("JINXXY_API_KEY", "private-test-key")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{args:?}");
+        assert!(output.stderr.is_empty());
+        assert_eq!(
+            String::from_utf8(output.stdout).unwrap(),
+            *expected,
+            "{args:?}"
+        );
+    }
+}

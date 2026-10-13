@@ -13,6 +13,9 @@ use std::{num::NonZeroU32, str::FromStr};
     about = "Use the Jinxxy Creator API from the command line. Save your API key with `jinxxy auth login`."
 )]
 pub struct Cli {
+    /// Print JSON with indentation and line breaks
+    #[arg(long, visible_alias = "pp", global = true)]
+    pub pretty_print: bool,
     #[command(subcommand)]
     pub command: Command,
 }

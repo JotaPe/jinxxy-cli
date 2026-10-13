@@ -103,7 +103,15 @@ To remove a use limit or expiration date, set its flag to `null`.
 
 ## Output and errors
 
-On success, the tool prints JSON with indentation to standard output. Standard output is the stream that commands use for results.
+On success, the tool prints compact JSON to standard output. Standard output is the stream that commands use for results.
+Use `--pretty-print` or `--pp` to add indentation and line breaks. These flags work before or after a command.
+The tool uses the existing serde_json library to format the output.
+
+```powershell
+.\target\release\jinxxy.exe me --pretty-print
+.\target\release\jinxxy.exe products list --limit 10 --pp
+```
+
 You can pass this output to another command through a pipe. The tool sends errors to standard error, a separate stream for error messages.
 
 The exit code tells the calling program how the command ended:

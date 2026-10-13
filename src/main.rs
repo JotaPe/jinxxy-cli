@@ -20,7 +20,11 @@ fn run() -> anyhow::Result<()> {
         }
     };
     let mut stdout = io::stdout().lock();
-    serde_json::to_writer_pretty(&mut stdout, &response)?;
+    if cli.pretty_print {
+        serde_json::to_writer_pretty(&mut stdout, &response)?;
+    } else {
+        serde_json::to_writer(&mut stdout, &response)?;
+    }
     writeln!(stdout)?;
     Ok(())
 }
