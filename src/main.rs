@@ -1,5 +1,9 @@
 use clap::Parser;
-use jinxxy_cli::{api::Api, cli::Cli};
+use jinxxy_cli::{
+    api::Api,
+    auth,
+    cli::{Cli, Command},
+};
 use std::{
     io::{self, Write},
     process::ExitCode,
@@ -7,10 +11,14 @@ use std::{
 
 fn run() -> anyhow::Result<()> {
     let cli = Cli::parse();
-    let request = cli.command.request()?;
-    let api_key = std::env::var("JINXXY_API_KEY")
-        .map_err(|_| anyhow::anyhow!("Set JINXXY_API_KEY to your Jinxxy Creator API key."))?;
-    let response = Api::new(&api_key)?.execute(request)?;
+    let response = match cli.command {
+        Command::Auth { command } => auth::execute(command)?,
+        command => {
+            let request = command.request()?;
+            let api_key = auth::load_key()?;
+            Api::new(&api_key)?.execute(request)?
+        }
+    };
     let mut stdout = io::stdout().lock();
     serde_json::to_writer_pretty(&mut stdout, &response)?;
     writeln!(stdout)?;

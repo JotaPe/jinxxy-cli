@@ -10,7 +10,7 @@ use std::{num::NonZeroU32, str::FromStr};
 #[command(
     name = "jinxxy",
     version,
-    about = "Use the Jinxxy Creator API from the command line. Set JINXXY_API_KEY to your API key."
+    about = "Use the Jinxxy Creator API from the command line. Save your API key with `jinxxy auth login`."
 )]
 pub struct Cli {
     #[command(subcommand)]
@@ -19,6 +19,11 @@ pub struct Cli {
 
 #[derive(Subcommand, Debug)]
 pub enum Command {
+    /// Save, inspect, or remove the API key on this computer
+    Auth {
+        #[command(subcommand)]
+        command: AuthCommand,
+    },
     /// Get the API key owner and the permissions for the key
     Me,
     /// Read products. Requires products_read
@@ -51,6 +56,20 @@ pub enum Command {
         #[command(subcommand)]
         command: DiscountCommand,
     },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum AuthCommand {
+    /// Save an API key. The prompt hides the key as you type
+    Login {
+        /// Read one line from standard input instead of the hidden prompt
+        #[arg(long)]
+        stdin: bool,
+    },
+    /// Show whether commands use an environment key or a saved key
+    Status,
+    /// Remove the saved key from this computer
+    Logout,
 }
 
 fn parse_id(value: &str) -> std::result::Result<String, String> {
@@ -343,6 +362,7 @@ impl Command {
     /// Build one API request from the command arguments.
     pub fn request(self) -> Result<Request> {
         match self {
+            Self::Auth { .. } => anyhow::bail!("Auth commands do not send API requests."),
             Self::Me => Ok(Request::new(Method::GET, &["me"])),
             Self::Products { command } => command.request("products"),
             Self::Orders { command } => command.request("orders"),

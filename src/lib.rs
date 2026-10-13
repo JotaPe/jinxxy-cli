@@ -2,5 +2,7 @@
 
 /// Build HTTP requests and read JSON responses.
 pub mod api;
+/// Save and read API keys from the operating system credential store.
+pub mod auth;
 /// Read command arguments and turn them into API requests.
 pub mod cli;

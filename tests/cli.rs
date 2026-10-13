@@ -350,18 +350,17 @@ fn help_succeeds_without_an_api_key() {
 }
 
 #[test]
-fn a_missing_api_key_returns_exit_code_one_and_an_error() {
+fn auth_status_reports_an_environment_override_without_printing_the_key() {
     let binary = env!("CARGO_BIN_EXE_jinxxy");
-    let missing_key = Command::new(binary)
-        .arg("me")
-        .env_remove("JINXXY_API_KEY")
+    let status = Command::new(binary)
+        .args(["auth", "status"])
+        .env("JINXXY_API_KEY", "private-test-key")
         .output()
         .unwrap();
-    assert_eq!(missing_key.status.code(), Some(1));
-    assert!(missing_key.stdout.is_empty());
-    assert!(
-        String::from_utf8(missing_key.stderr)
-            .unwrap()
-            .contains("Set JINXXY_API_KEY")
+    assert!(status.status.success());
+    assert!(status.stderr.is_empty());
+    assert_eq!(
+        serde_json::from_slice::<Value>(&status.stdout).unwrap(),
+        json!({ "source": "environment" })
     );
 }

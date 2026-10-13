@@ -11,12 +11,12 @@ Rust structures and enums represent command arguments and request data. The tool
 
 Run the commands below in PowerShell from the project folder. First, create an API key in your Jinxxy dashboard.
 A scope is a permission assigned to an API key. Select the scopes that your commands require from the command table below.
-Replace `your-api-key` with your key before you set `JINXXY_API_KEY`. The tool sends the key in the `x-api-key` HTTP header.
+The tool sends the key in the `x-api-key` HTTP header.
 
 ```powershell
 cargo build --release --locked
-$env:JINXXY_API_KEY = 'your-api-key'
 .\target\release\jinxxy.exe --help
+.\target\release\jinxxy.exe auth login
 .\target\release\jinxxy.exe me
 .\target\release\jinxxy.exe products list --page 1 --limit 10
 ```
@@ -25,12 +25,37 @@ You can read help and test command arguments without an API key. During developm
 To install the tool, run `cargo install --path . --locked`. Cargo installs the executable in its binary folder.
 If that folder is on your `PATH`, run the tool as `jinxxy`.
 
+## Save your API key
+
+Run `jinxxy auth login` and paste your key at the prompt. The prompt hides your input.
+The tool saves the key in Windows Credential Manager. Later commands read this key automatically, from any project folder.
+On macOS, the keyring library uses Keychain. On Linux, it uses Secret Service.
+
+```powershell
+.\target\release\jinxxy.exe auth login
+.\target\release\jinxxy.exe auth status
+.\target\release\jinxxy.exe me
+.\target\release\jinxxy.exe auth logout
+```
+
+`auth status` shows `saved`, `environment`, or `none`. It never prints the key.
+`auth logout` removes the saved key. It does not revoke the API key in Jinxxy.
+Login saves or replaces the local key. It does not send an API request. Run `me` to test the key with Jinxxy.
+
+If you set `JINXXY_API_KEY`, commands use that value instead of the saved key.
+To use the saved key again in PowerShell, run `Remove-Item Env:JINXXY_API_KEY`.
+Logout does not remove an environment variable from your shell.
+
+For automation, `auth login --stdin` reads the key from the first line of standard input.
+The normal login prompt keeps the key out of your command history.
+
 ## Commands and permissions
 
 Each command sends one API request. A list command gets one page of results. Use `<command> --help` to read the flags for that command.
 
 | Command | Required scope |
 | --- | --- |
+| `auth login`, `auth status`, `auth logout` | None. These commands work on this computer |
 | `me` | Any valid API key |
 | `products list`, `products get <id>` | `products_read` |
 | `orders list`, `orders get <id>` | `orders_read` |
@@ -94,7 +119,8 @@ The included API schema states a limit of 120 requests per minute for each API k
 ## Build checks and tests
 
 Run the commands below from the project folder. They test the source format, report compiler warnings, and run the tests.
-The tests use local HTTP responses from httpmock. They also run the executable to test help output and errors for a missing API key.
+The tests use local HTTP responses from httpmock. They also run the executable to test help and key status output.
+On Windows, a separate test entry tests saved keys in Credential Manager. It does not change your saved key.
 
 ```powershell
 cargo fmt --check
@@ -108,3 +134,4 @@ The tests do not send live requests to Jinxxy.
 The original schema came from [Jinxxy's published schema](https://api.creators.jinxxy.com/v1/openapi.json) on 2026-10-13 UTC.
 This copy uses plain English for descriptions and summaries. Its API paths, fields, examples, and rules remain the same.
 `src/cli.rs` defines the commands. `src/api.rs` sends HTTP requests and reads responses.
+`src/auth.rs` saves and reads the key through the keyring library.
