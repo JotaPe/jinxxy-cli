@@ -1,0 +1,4 @@
+interface:
+  display_name: "Jinxxy CLI"
+  short_description: "Use the Jinxxy CLI to read and manage store data"
+  default_prompt: "Use $jinxxy-cli to find products and inspect the permissions for my saved API key."

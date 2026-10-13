@@ -124,6 +124,12 @@ API errors include the HTTP status, request ID, and available headers for retry 
 Requests time out after 30 seconds. The tool does not follow redirects or retry requests automatically.
 The included API schema states a limit of 120 requests per minute for each API key.
 
+## Agent skill
+
+The [jinxxy-cli skill](skills/jinxxy-cli/SKILL.md) teaches agents how to use this tool.
+It covers saved keys, command selection, pagination, and errors.
+Use `$jinxxy-cli` to select the installed skill in Codex.
+
 ## Build checks and tests
 
 Run the commands below from the project folder. They test the source format, report compiler warnings, and run the tests.
