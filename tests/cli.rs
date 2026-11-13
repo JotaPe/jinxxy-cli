@@ -74,7 +74,8 @@ fn clap_configuration_is_valid() {
 
 #[test]
 fn every_api_operation_has_a_command() {
-    let schema: Value = serde_json::from_str(include_str!("../openapi.json")).unwrap();
+    let schema: Value =
+        serde_json::from_str(include_str!("../jinxxy-openapi-13-10-2026.json")).unwrap();
     let schema_operations: BTreeSet<_> = schema["paths"]
         .as_object()
         .unwrap()

@@ -104,5 +104,5 @@ For HTTP `429`, respect `retry_after` or `rate_limit_reset` in the error output.
 For `401`, inspect the key source. For `403`, compare `me.scopes` with the command's required scope.
 Preserve `request_id` when reporting API failures. A failure does not mean that a list is empty.
 
-For response fields or API constraints not covered here, read the checkout's `openapi.json`.
+For response fields or API constraints not covered here, read the checkout's `jinxxy-openapi-13-10-2026.json`.
 For current command syntax, prefer the executable's help. The checkout's `README.md` contains user-facing setup instructions.
