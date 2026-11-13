@@ -5,6 +5,16 @@ It supports all 18 operations in [the saved schema](jinxxy-openapi-13-10-2026.js
 
 Windows and Linux are supported. macOS support is experimental and untested.
 
+## Install
+
+Download the [0.1.0 release](https://github.com/JotaPe/jinxxy-cli/releases/tag/v0.1.0) for Windows or Linux x86_64.
+On Windows, open the MSI installer. It installs for your user account and adds `jinxxy` to `PATH`.
+Open a new terminal after installation.
+
+On Linux, install the DEB with `apt` or the RPM with `dnf`. You can also extract the tar.xz archive.
+Linux release binaries require glibc and OpenSSL 3. Saved keys also need the services described below.
+For macOS, build from source. No macOS packages are provided.
+
 ## Build and run
 
 Use Rust 1.88 or newer to build the tool.
@@ -174,9 +184,9 @@ The tests use local HTTP responses. They also run the executable to test help an
 The credential-store test uses a separate entry. It does not change your saved key.
 
 ```bash
-cargo fmt --check
-cargo clippy --all-targets --locked -- -D warnings
-cargo test --locked
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
 ```
 
 On Linux and macOS, the credential-store test is skipped by default because it requires an unlocked credential store.
@@ -192,3 +202,32 @@ The tests do not send live requests to Jinxxy.
 
 The original schema came from [Jinxxy's published schema](https://api.creators.jinxxy.com/v1/openapi.json) on 2026-10-13 UTC.
 This copy uses plain English for descriptions and summaries. Its API paths, fields, examples, and rules remain the same.
+
+## Build release packages
+
+Use current stable Rust on Windows or Linux x86_64. Run all commands from the project folder.
+On Linux, install the build dependencies listed above, plus `dpkg-dev`, `rpm`, and `xz-utils`. Install the package tools:
+
+```bash
+cargo install cargo-deb --version 3.8.0 --locked
+cargo install cargo-generate-rpm --version 0.21.1 --locked
+```
+
+On Windows, install the .NET 10 SDK, then install WiX:
+
+```bash
+dotnet tool install --tool-path target/wix wix --version 4.0.6 --allow-roll-forward
+```
+
+On either platform, build the packages with:
+
+```bash
+cargo dist
+```
+
+The output folder is `dist/`. Windows produces an MSI. Linux produces a DEB, an RPM, and a tar.xz archive.
+macOS packaging is not supported.
+
+The `Release` action builds and tests both platforms when you push a tag such as `v0.1.0`.
+The tag must match the version in `Cargo.toml`. After both jobs pass, the action publishes the packages and SHA-256 checksums.
+Run the action manually to build downloadable artifacts without publishing a release.

@@ -24,9 +24,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y pkg-config libssl-dev dbus-x11 gnome-keyring
-      - run: cargo fmt --check
-      - run: cargo clippy --all-targets --locked -- -D warnings
-      - run: cargo test --locked
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
       - name: Test Linux credential storage
         if: runner.os == 'Linux'
         shell: bash
@@ -45,4 +45,4 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y pkg-config libssl-dev
-      - run: cargo check --all-targets --locked
+      - run: cargo check --workspace --all-targets --locked

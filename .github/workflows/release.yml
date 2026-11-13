@@ -1,0 +1,121 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install Linux build tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libssl-dev dpkg-dev rpm xz-utils
+      - uses: taiki-e/install-action@v2
+        if: runner.os == 'Linux'
+        with:
+          tool: cargo-deb@3.8.0,cargo-generate-rpm@0.21.1
+      - uses: actions/setup-dotnet@v6
+        if: runner.os == 'Windows'
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install Windows build tools
+        if: runner.os == 'Windows'
+        run: dotnet tool install --tool-path target/wix wix --version 4.0.6 --allow-roll-forward
+      - run: cargo test --workspace --locked
+      - run: cargo dist
+      - name: Test Windows installer
+        if: runner.os == 'Windows'
+        run: |
+          python - <<'PY'
+          import os
+          import subprocess
+          import winreg
+          from pathlib import Path
+          msi = str(next(Path('dist').glob('*.msi')).resolve())
+          log = Path(os.environ['RUNNER_TEMP']) / 'jinxxy-install.log'
+          result = subprocess.run(['msiexec.exe', '/i', msi, '/qn', '/norestart', '/l*v', str(log)])
+          if result.returncode not in (0, 3010):
+              raise RuntimeError(log.read_text(encoding='utf-16', errors='replace'))
+          binary = Path(os.environ['LOCALAPPDATA']) / 'Jinxxy CLI' / 'jinxxy.exe'
+          try:
+              expected = subprocess.check_output(['target/release/jinxxy.exe', '--version'])
+              assert subprocess.check_output([str(binary), '--version']) == expected
+              subprocess.run([str(binary), '--help'], check=True)
+              with winreg.OpenKey(winreg.HKEY_CURRENT_USER, 'Environment') as environment:
+                  user_path = winreg.QueryValueEx(environment, 'Path')[0]
+              assert str(binary.parent).casefold() in {part.rstrip('\\').casefold() for part in user_path.split(';')}
+          finally:
+              result = subprocess.run(['msiexec.exe', '/x', msi, '/qn', '/norestart'])
+              assert result.returncode in (0, 3010), result.returncode
+          assert not binary.exists()
+          PY
+      - name: Test Debian package and tar archive
+        if: runner.os == 'Linux'
+        run: |
+          expected=$(target/release/jinxxy --version)
+          sudo apt-get install -y ./dist/*.deb
+          test "$(jinxxy --version)" = "$expected"
+          jinxxy --help
+          sudo apt-get remove -y jinxxy-cli
+          mkdir -p "$RUNNER_TEMP/jinxxy-tar"
+          tar -xJf dist/*.tar.xz -C "$RUNNER_TEMP/jinxxy-tar"
+          test "$("$RUNNER_TEMP"/jinxxy-tar/*/jinxxy --version)" = "$expected"
+      - name: Test RPM installation
+        if: runner.os == 'Linux'
+        run: |
+          docker run --rm -v "$PWD/dist:/packages:ro" fedora:43 bash -euc '
+            dnf install -y /packages/*.rpm
+            jinxxy --version
+            jinxxy --help
+            dnf remove -y jinxxy-cli
+          '
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages-${{ runner.os }}-x86_64
+          if-no-files-found: error
+          path: |
+            dist/*.msi
+            dist/*.deb
+            dist/*.rpm
+            dist/*.tar.xz
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: packages-*
+          path: dist
+          merge-multiple: true
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum *.msi *.deb *.rpm *.tar.xz > SHA256SUMS
+          cd ..
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag \
+            --title "Jinxxy CLI ${GITHUB_REF_NAME#v}" --notes-file packaging/release-notes.md
