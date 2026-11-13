@@ -113,49 +113,38 @@ To remove a use limit or expiration date, set its flag to `null`.
 
 ## Output and errors
 
-On success, the tool prints compact JSON to standard output.
-Use `--output json`, `--output json5`, or `--output cbor` to choose the format. These flags work before or after a command.
-JSON and JSON5 output is compact by default. Use `--pretty-print` or `--pp` to add indentation and line breaks.
-With `--pp`, JSON and JSON5 use syntax colors when standard output is a terminal. Pipes and redirected files stay plain by default.
-Use `--color auto`, `--color always`, or `--color never` to control colors. This global flag works before or after a command.
-Set `NO_COLOR` to a nonempty value to disable automatic colors. The explicit `--color always` flag overrides it.
-Colors apply only with `--pretty-print` or `--pp`. Compact output stays plain, including with `--color always`.
-JSON5 is a text format that allows unquoted field names and trailing commas.
-CBOR is a binary format for structured data. Its output contains raw bytes with no trailing newline.
-The `--pretty-print` and `--pp` flags have no effect on CBOR output.
+Commands print compact JSON to standard output. Use `--pretty-print` or `--pp` to add indentation and line breaks.
+Pretty output uses colors in a terminal. Use `--color never` to disable colors.
 
 ```bash
-jinxxy me --pretty-print
+jinxxy me
+jinxxy me --pp
 jinxxy products list --limit 10 --pp
-jinxxy me --pp --color never
-jinxxy me --output json5
-jinxxy me --output json5 --pp
-jinxxy me --output json5 --color never
 ```
 
-You can pass this output to another command through a pipe. The tool sends errors to standard error, a separate stream for error messages.
-For CBOR, use a shell or consumer that preserves binary output.
-In Bash, redirect CBOR output to a file:
+JSON5 is also available with `--output json5`.
 
-```bash
-jinxxy me --output cbor > me.cbor
-```
+Use `--output cbor` for binary output without a trailing newline.
 
-The exit code tells the calling program how the command ended:
-
-- `0` means success or help output.
-- `1` means an API or configuration error.
-- `2` means invalid command arguments.
-
-API errors include the HTTP status, request ID, and available headers for retry timing. A request ID identifies a request for support and logs.
+Errors go to standard error. The exit code is `0` for success or help.
+API or configuration errors use `1`. Invalid arguments use `2`.
+API errors include the HTTP status, request ID, and available headers for retry timing.
 Requests time out after 30 seconds. The tool does not follow redirects or retry requests automatically.
 The included API schema states a limit of 120 requests per minute for each API key.
 
 ## Agent skill
 
 The [jinxxy-cli skill](skills/jinxxy-cli/SKILL.md) teaches agents how to use this tool.
-It covers saved keys, command selection, pagination, and errors.
-Use `$jinxxy-cli` to select the installed skill in Codex.
+It supports Claude Code, Codex, and other agents that load the [Agent Skills format](https://agentskills.io/specification).
+Install the CLI where the agent runs. Copy `skills/jinxxy-cli` to the agent's skill folder:
+
+| Agent | Project folder | Personal folder | Invocation |
+| --- | --- | --- | --- |
+| [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/jinxxy-cli` | `~/.claude/skills/jinxxy-cli` | `/jinxxy-cli` |
+| [Codex](https://developers.openai.com/codex/skills) | `.agents/skills/jinxxy-cli` | `~/.agents/skills/jinxxy-cli` | `$jinxxy-cli` |
+
+Choose one folder. For other agents, use their documented skill folder and invocation syntax.
+The optional `agents/openai.yaml` file provides Codex metadata. Other agents use `SKILL.md`.
 
 ## Build checks and tests
 
