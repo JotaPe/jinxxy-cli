@@ -1,4 +1,7 @@
-use crate::api::Request;
+use crate::{
+    api::Request,
+    output::{Color, Output},
+};
 use anyhow::Result;
 use chrono::{DateTime, FixedOffset};
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -13,9 +16,15 @@ use ureq::http::Method;
     about = "Use the Jinxxy Creator API from the command line. Save your API key with `jinxxy auth login`."
 )]
 pub struct Cli {
-    /// Print JSON with indentation and line breaks
+    /// Choose the output format. CBOR writes raw binary
+    #[arg(long, value_enum, default_value = "json", global = true)]
+    pub output: Output,
+    /// Print JSON or JSON5 with indentation and line breaks
     #[arg(long, visible_alias = "pp", global = true)]
     pub pretty_print: bool,
+    /// Choose colors for pretty JSON and JSON5. Auto honors NO_COLOR
+    #[arg(long, value_enum, default_value = "auto", global = true)]
+    pub color: Color,
     #[command(subcommand)]
     pub command: Command,
 }

@@ -3,6 +3,7 @@ use httpmock::MockServer;
 use jinxxy_cli::{
     api::{Api, Request},
     cli::Cli,
+    output::{Color, Output},
 };
 use serde_json::{Value, json};
 use std::{collections::BTreeSet, process::Command};
@@ -439,6 +440,295 @@ fn json_output_is_compact_by_default_and_pretty_with_either_global_flag() {
         assert_eq!(
             String::from_utf8(output.stdout).unwrap(),
             *expected,
+            "{args:?}"
+        );
+    }
+}
+
+#[test]
+fn output_formats_work_before_and_after_commands() {
+    for format in ["json", "json5", "cbor"] {
+        for args in [
+            vec!["--output", format, "auth", "status"],
+            vec!["auth", "--output", format, "status"],
+            vec!["auth", "status", "--output", format],
+            vec!["--pp", "auth", "status", "--output", format],
+            vec!["--output", format, "auth", "status", "--pretty-print"],
+        ] {
+            let output = Command::new(env!("CARGO_BIN_EXE_jinxxy"))
+                .args(&args)
+                .env("JINXXY_API_KEY", "private-test-key")
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{args:?}");
+            assert!(output.stderr.is_empty(), "{args:?}");
+            let value: Value = match format {
+                "cbor" => {
+                    assert_eq!(output.stdout, b"\xa1\x66source\x6benvironment");
+                    ciborium::from_reader(output.stdout.as_slice()).unwrap()
+                }
+                "json5" => {
+                    let text = String::from_utf8(output.stdout).unwrap();
+                    let expected = if args.contains(&"--pp") || args.contains(&"--pretty-print") {
+                        "{\n  source: \"environment\",\n}\n"
+                    } else {
+                        "{source:\"environment\",}\n"
+                    };
+                    assert_eq!(text, expected);
+                    json5::from_str(&text).unwrap()
+                }
+                _ => serde_json::from_slice(&output.stdout).unwrap(),
+            };
+            assert_eq!(value, json!({ "source": "environment" }), "{args:?}");
+        }
+    }
+}
+
+#[test]
+fn compact_json5_keeps_nested_values_and_string_spacing() {
+    let value = json!({
+        "items": [{ "message": " keep  spaces ", "number": 1.25 }],
+        "quoted key": "say \"hello\""
+    });
+    let mut bytes = Vec::new();
+    Output::Json5
+        .write(&mut bytes, &value, false, Color::Never)
+        .unwrap();
+    let text = std::str::from_utf8(&bytes).unwrap();
+    assert_eq!(
+        text,
+        concat!(
+            r#"{items:[{message:" keep  spaces ",number:1.25,},],"quoted key":'say "hello"',}"#,
+            "\n"
+        )
+    );
+    assert_eq!(json5::from_str::<Value>(text).unwrap(), value);
+}
+
+#[test]
+fn pretty_json_colors_follow_the_global_flag() {
+    for (args, no_color, colored) in [
+        (
+            vec!["--color", "always", "auth", "status", "--pp"],
+            "",
+            true,
+        ),
+        (
+            vec!["auth", "--color", "always", "status", "--pp"],
+            "",
+            true,
+        ),
+        (
+            vec!["auth", "status", "--pp", "--color", "always"],
+            "1",
+            true,
+        ),
+        (
+            vec!["--color", "never", "auth", "status", "--pp"],
+            "",
+            false,
+        ),
+        (
+            vec!["auth", "status", "--pretty-print", "--color", "never"],
+            "1",
+            false,
+        ),
+        (vec!["auth", "status", "--pp", "--color", "auto"], "", false),
+        (vec!["auth", "status", "--pp"], "1", false),
+        (vec!["auth", "status", "--color", "always"], "", false),
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_jinxxy"))
+            .args(&args)
+            .env("JINXXY_API_KEY", "private-test-key")
+            .env("NO_COLOR", no_color)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{args:?}");
+        assert!(output.stderr.is_empty(), "{args:?}");
+        assert_eq!(output.stdout.contains(&0x1b), colored, "{args:?}");
+        let plain = strip_ansi_escapes::strip(&output.stdout);
+        assert_eq!(
+            serde_json::from_slice::<Value>(&plain).unwrap(),
+            json!({ "source": "environment" })
+        );
+        let expected = if args.contains(&"--pp") || args.contains(&"--pretty-print") {
+            "{\n  \"source\": \"environment\"\n}\n"
+        } else {
+            "{\"source\":\"environment\"}\n"
+        };
+        assert_eq!(plain, expected.as_bytes(), "{args:?}");
+    }
+}
+
+#[test]
+fn json5_colors_follow_the_global_flag() {
+    for (args, no_color, colored) in [
+        (vec!["--color", "always", "auth", "status"], "", false),
+        (vec!["auth", "--color", "always", "status"], "", false),
+        (vec!["auth", "status", "--color", "always"], "1", false),
+        (
+            vec!["--pretty-print", "--color", "always", "auth", "status"],
+            "",
+            true,
+        ),
+        (
+            vec!["auth", "status", "--pp", "--color", "always"],
+            "",
+            true,
+        ),
+        (vec!["auth", "status", "--color", "never"], "", false),
+        (vec!["auth", "status", "--color", "auto"], "", false),
+        (vec!["auth", "status"], "1", false),
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_jinxxy"))
+            .args(&args)
+            .args(["--output", "json5"])
+            .env("JINXXY_API_KEY", "private-test-key")
+            .env("NO_COLOR", no_color)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(output.stderr.is_empty(), "{args:?}");
+        assert_eq!(output.stdout.contains(&0x1b), colored, "{args:?}");
+        let plain = strip_ansi_escapes::strip(&output.stdout);
+        let expected = if args.contains(&"--pp") || args.contains(&"--pretty-print") {
+            "{\n  source: \"environment\",\n}\n"
+        } else {
+            "{source:\"environment\",}\n"
+        };
+        assert_eq!(plain, expected.as_bytes(), "{args:?}");
+        assert_eq!(
+            json5::from_str::<Value>(std::str::from_utf8(&plain).unwrap()).unwrap(),
+            json!({ "source": "environment" })
+        );
+    }
+}
+
+#[test]
+fn colors_preserve_serialized_json_and_json5() {
+    let values = [
+        json!(null),
+        json!([]),
+        json!({}),
+        json!(-0.0),
+        json!("á雪🦊\n\"quoted\"\t\u{1b}[31m"),
+        json!({
+            "text": "á雪🦊\n\"quoted\"\t\u{1b}[31m",
+            "values": [true, false, null, i64::MIN, u64::MAX, 1.25, -0.0],
+            "empty": { "array": [], "object": {} }
+        }),
+    ];
+    for value in values {
+        for format in [Output::Json, Output::Json5] {
+            let mut colored = Vec::new();
+            format
+                .write(&mut colored, &value, true, Color::Always)
+                .unwrap();
+            let mut plain = Vec::new();
+            format
+                .write(&mut plain, &value, true, Color::Never)
+                .unwrap();
+            assert_eq!(
+                strip_ansi_escapes::strip(&colored),
+                strip_ansi_escapes::strip(&plain),
+                "{format:?}: {value}"
+            );
+        }
+    }
+}
+
+#[test]
+fn compact_output_stays_plain() {
+    let value = json!({
+        "text": "á雪🦊\n\"quoted\"\t\u{1b}[31m",
+        "values": [true, false, null, i64::MIN, u64::MAX, 1.25, -0.0],
+        "empty": { "array": [], "object": {} }
+    });
+    for format in [Output::Json, Output::Json5, Output::Cbor] {
+        let mut forced = Vec::new();
+        format
+            .write(&mut forced, &value, false, Color::Always)
+            .unwrap();
+        let mut plain = Vec::new();
+        format
+            .write(&mut plain, &value, false, Color::Never)
+            .unwrap();
+        assert_eq!(forced, plain, "{format:?}");
+    }
+}
+
+#[test]
+fn output_formats_preserve_json_values() {
+    let values = [
+        json!(null),
+        json!([]),
+        json!({}),
+        json!([true, false, 0, i64::MIN, u64::MAX, 1.25]),
+        json!({
+            "results": [{ "id": "123", "name": "á雪🦊", "optional": null }],
+            "page_count": 1,
+            "not an identifier": "\"quotes\", 'apostrophes', \\slashes\n\r\t\u{0}\u{1f}\u{2028}\u{2029}",
+            "": { "true": false }
+        }),
+    ];
+    for value in values {
+        for pretty in [false, true] {
+            for format in [Output::Json, Output::Json5, Output::Cbor] {
+                let mut bytes = Vec::new();
+                format
+                    .write(&mut bytes, &value, pretty, Color::Never)
+                    .unwrap();
+                let decoded: Value = match format {
+                    Output::Json => serde_json::from_slice(&bytes).unwrap(),
+                    Output::Json5 => json5::from_str(std::str::from_utf8(&bytes).unwrap()).unwrap(),
+                    Output::Cbor => {
+                        let mut reader = std::io::Cursor::new(&bytes);
+                        let decoded = ciborium::from_reader(&mut reader).unwrap();
+                        assert_eq!(reader.position() as usize, bytes.len());
+                        decoded
+                    }
+                };
+                assert_eq!(decoded, value, "{format:?}, pretty={pretty}");
+            }
+        }
+    }
+}
+
+#[test]
+fn json5_preserves_negative_zero_for_json_readers() {
+    let mut bytes = Vec::new();
+    Output::Json5
+        .write(&mut bytes, &json!(-0.0), false, Color::Never)
+        .unwrap();
+    assert_eq!(
+        serde_json::from_slice::<Value>(&bytes).unwrap(),
+        json!(-0.0)
+    );
+}
+
+#[test]
+fn output_errors_keep_stdout_empty() {
+    for (args, code, message) in [
+        (vec!["me", "--output", "invalid"], 2, "invalid value"),
+        (vec!["me", "--output"], 2, "a value is required"),
+        (vec!["me", "--color", "invalid"], 2, "invalid value"),
+        (vec!["me", "--color"], 2, "a value is required"),
+        (vec!["me", "--output", "json5"], 1, "The API key is empty."),
+        (vec!["me", "--output", "cbor"], 1, "The API key is empty."),
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_jinxxy"))
+            .args(&args)
+            .env("JINXXY_API_KEY", "")
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(code), "{args:?}");
+        assert!(output.stdout.is_empty(), "{args:?}");
+        assert!(
+            String::from_utf8(output.stderr).unwrap().contains(message),
             "{args:?}"
         );
     }

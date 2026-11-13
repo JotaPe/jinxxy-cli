@@ -5,7 +5,9 @@ An API is an interface that lets programs send requests. This tool supports all 
 
 The tool requires Rust 1.88 or newer. It uses Clap to read command arguments and ureq to send HTTP requests.
 Serde and serde_json read and write JSON, a text format for structured data. serde_urlencoded prepares URL query text. Chrono reads dates and times.
-Rust structures and enums represent command arguments and request data. The tool prints API responses as JSON without changes to their fields.
+Rust structures and enums represent command arguments and request data. The tool prints API responses as JSON, JSON5, or CBOR without changes to their fields.
+The json5 and ciborium libraries write JSON5 and CBOR output. The json-five tokenizer removes spacing from compact JSON5.
+The giallo library adds syntax colors to pretty JSON and JSON5 in the terminal.
 
 ## Build and run
 
@@ -104,15 +106,32 @@ To remove a use limit or expiration date, set its flag to `null`.
 ## Output and errors
 
 On success, the tool prints compact JSON to standard output. Standard output is the stream that commands use for results.
-Use `--pretty-print` or `--pp` to add indentation and line breaks. These flags work before or after a command.
-The tool uses the existing serde_json library to format the output.
+Use `--output json`, `--output json5`, or `--output cbor` to choose the format. These flags work before or after a command.
+JSON and JSON5 output is compact by default. Use `--pretty-print` or `--pp` to add indentation and line breaks.
+With `--pp`, JSON and JSON5 use syntax colors when standard output is a terminal. Pipes and redirected files stay plain by default.
+Use `--color auto`, `--color always`, or `--color never` to control colors. This global flag works before or after a command.
+Set `NO_COLOR` to a nonempty value to disable automatic colors. The explicit `--color always` flag overrides it.
+Colors apply only with `--pretty-print` or `--pp`. Compact output stays plain, including with `--color always`.
+JSON5 is a text format that allows unquoted field names and trailing commas.
+CBOR is a binary format for structured data. Its output contains raw bytes with no trailing newline.
+The `--pretty-print` and `--pp` flags have no effect on CBOR output.
 
 ```powershell
 .\target\release\jinxxy.exe me --pretty-print
 .\target\release\jinxxy.exe products list --limit 10 --pp
+.\target\release\jinxxy.exe me --pp --color never
+.\target\release\jinxxy.exe me --output json5
+.\target\release\jinxxy.exe me --output json5 --pp
+.\target\release\jinxxy.exe me --output json5 --color never
 ```
 
 You can pass this output to another command through a pipe. The tool sends errors to standard error, a separate stream for error messages.
+For CBOR, use a shell or consumer that preserves binary output.
+[PowerShell 7.4 or newer preserves bytes](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_redirection#redirecting-output-from-native-commands) with this redirection:
+
+```powershell
+.\target\release\jinxxy.exe me --output cbor > me.cbor
+```
 
 The exit code tells the calling program how the command ended:
 
@@ -143,6 +162,7 @@ cargo test --locked
 ```
 
 The tests cover every operation in `jinxxy-openapi-13-10-2026.json`. They test URL text encoding, JSON request data, omitted fields, explicit `null` values, argument rules, and API errors.
+They also test output formats, colors, text escaping, numeric values, and CBOR bytes.
 The tests do not send live requests to Jinxxy.
 
 The original schema came from [Jinxxy's published schema](https://api.creators.jinxxy.com/v1/openapi.json) on 2026-10-13 UTC.

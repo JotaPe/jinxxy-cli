@@ -4,10 +4,7 @@ use jinxxy_cli::{
     auth,
     cli::{Cli, Command},
 };
-use std::{
-    io::{self, Write},
-    process::ExitCode,
-};
+use std::{io, process::ExitCode};
 
 fn run() -> anyhow::Result<()> {
     let cli = Cli::parse();
@@ -19,14 +16,8 @@ fn run() -> anyhow::Result<()> {
             Api::new(&api_key)?.execute(request)?
         }
     };
-    let mut stdout = io::stdout().lock();
-    if cli.pretty_print {
-        serde_json::to_writer_pretty(&mut stdout, &response)?;
-    } else {
-        serde_json::to_writer(&mut stdout, &response)?;
-    }
-    writeln!(stdout)?;
-    Ok(())
+    cli.output
+        .write(io::stdout().lock(), &response, cli.pretty_print, cli.color)
 }
 
 fn main() -> ExitCode {

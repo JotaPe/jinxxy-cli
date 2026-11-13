@@ -6,3 +6,4 @@ pub mod api;
 pub mod auth;
 /// Read command arguments and turn them into API requests.
 pub mod cli;
+pub mod output;

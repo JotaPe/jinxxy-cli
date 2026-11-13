@@ -74,6 +74,15 @@ Keep filters and sort order the same between pages. Report partial results if pa
 
 Success output is compact JSON on standard output.
 For human inspection, add `--pretty-print` or `--pp` before or after the command. Both flags preserve the data.
+With `--pp`, JSON and JSON5 use colors automatically in a terminal. Pipes and redirected files stay plain by default.
+Compact output stays plain, including with `--color always`.
+Use the global `--color auto|always|never` flag to control colors for pretty JSON and JSON5.
+A nonempty `NO_COLOR` disables automatic colors. `--color always` overrides it.
+Use `--output json5` for compact JSON5 text. Add `--pretty-print` or `--pp` for indentation and line breaks.
+Use `--output cbor` for raw CBOR bytes without a trailing newline.
+The global `--output` flag works before or after a command. JSON remains the default.
+The pretty flags have no effect on CBOR. Parse these formats with a JSON5 or CBOR library.
+Capture CBOR as bytes. For file redirection in PowerShell, use version 7.4 or newer.
 Errors go to standard error. Exit codes are `0` for success/help, `1` for API/authentication errors, and `2` for invalid arguments.
 
 ## Write operations
