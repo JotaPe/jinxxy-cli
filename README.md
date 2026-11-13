@@ -1,43 +1,39 @@
 # Jinxxy CLI
 
-Jinxxy CLI is a command-line tool that you run in a terminal. It uses the [Jinxxy Creator HTTP API](https://api.creators.jinxxy.com/v1/docs).
-An API is an interface that lets programs send requests. This tool supports all 18 operations in [the saved schema](jinxxy-openapi-13-10-2026.json), which describes API version 1.2.2.
-
-The tool requires Rust 1.88 or newer. It uses Clap to read command arguments and ureq to send HTTP requests.
-Serde and serde_json read and write JSON, a text format for structured data. serde_urlencoded prepares URL query text. Chrono reads dates and times.
-Rust structures and enums represent command arguments and request data. The tool prints API responses as JSON, JSON5, or CBOR without changes to their fields.
-The json5 and ciborium libraries write JSON5 and CBOR output. The json-five tokenizer removes spacing from compact JSON5.
-The giallo library adds syntax colors to pretty JSON and JSON5 in the terminal.
+Jinxxy CLI is a command-line tool for the [Jinxxy Creator API](https://api.creators.jinxxy.com/v1/docs).
+It supports all 18 operations in [the saved schema](jinxxy-openapi-13-10-2026.json) for API version 1.2.2.
 
 ## Build and run
 
-Run the commands below in PowerShell from the project folder. First, create an API key in your Jinxxy dashboard.
-A scope is a permission assigned to an API key. Select the scopes that your commands require from the command table below.
-The tool sends the key in the `x-api-key` HTTP header.
+Use Rust 1.88 or newer to build the tool.
+Run the commands below from the project folder. Cargo installs the executable in its binary folder.
+Make sure that this folder is on your `PATH`.
 
-```powershell
-cargo build --release --locked
-.\target\release\jinxxy.exe --help
-.\target\release\jinxxy.exe auth login
-.\target\release\jinxxy.exe me
-.\target\release\jinxxy.exe products list --page 1 --limit 10
+First, create an API key in your Jinxxy dashboard.
+A scope is a permission assigned to an API key. Select the scopes that your commands require from the command table below.
+
+```bash
+cargo install --path . --locked
+jinxxy --help
+jinxxy auth login
+jinxxy me
+jinxxy products list --page 1 --limit 10
 ```
 
 You can read help and test command arguments without an API key. During development, run a command with `cargo run -- <command>`.
-To install the tool, run `cargo install --path . --locked`. Cargo installs the executable in its binary folder.
-If that folder is on your `PATH`, run the tool as `jinxxy`.
+To build without installing, run `cargo build --release --locked`.
 
 ## Save your API key
 
 Run `jinxxy auth login` and paste your key at the prompt. The prompt hides your input.
-The tool saves the key in Windows Credential Manager. Later commands read this key automatically, from any project folder.
-On macOS, the keyring library uses Keychain. On Linux, it uses Secret Service.
+The tool saves the key in Windows Credential Manager, macOS Keychain, or Linux Secret Service.
+Later commands read this key automatically, from any project folder.
 
-```powershell
-.\target\release\jinxxy.exe auth login
-.\target\release\jinxxy.exe auth status
-.\target\release\jinxxy.exe me
-.\target\release\jinxxy.exe auth logout
+```bash
+jinxxy auth login
+jinxxy auth status
+jinxxy me
+jinxxy auth logout
 ```
 
 `auth status` shows `saved`, `environment`, or `none`. It never prints the key.
@@ -45,7 +41,7 @@ On macOS, the keyring library uses Keychain. On Linux, it uses Secret Service.
 Login saves or replaces the local key. It does not send an API request. Run `me` to test the key with Jinxxy.
 
 If you set `JINXXY_API_KEY`, commands use that value instead of the saved key.
-To use the saved key again in PowerShell, run `Remove-Item Env:JINXXY_API_KEY`.
+To use the saved key again in Bash, run `unset JINXXY_API_KEY`.
 Logout does not remove an environment variable from your shell.
 
 For automation, `auth login --stdin` reads the key from the first line of standard input.
@@ -77,11 +73,11 @@ License lists also accept `--key` and `--short-key` to find licenses by their ke
 An activation is an entry attached to a license. To create one, provide its license ID and a description.
 The following examples find a license, create an activation, create a discount code, and remove limits from a discount code.
 
-```powershell
-.\target\release\jinxxy.exe licenses list --short-key 'XXXX-cd071c534191'
-.\target\release\jinxxy.exe activations create 123 --description 'APP:FEATURE'
-.\target\release\jinxxy.exe discount-codes create --name 'Summer Sale' --code SUMMER --type PERCENTAGE --amount 10 --scope STORE
-.\target\release\jinxxy.exe discount-codes update 123 --use-limit null --expires-at null
+```bash
+jinxxy licenses list --short-key 'XXXX-cd071c534191'
+jinxxy activations create 123 --description 'APP:FEATURE'
+jinxxy discount-codes create --name 'Summer Sale' --code SUMMER --type PERCENTAGE --amount 10 --scope STORE
+jinxxy discount-codes update 123 --use-limit null --expires-at null
 ```
 
 ## Discount codes
@@ -105,7 +101,7 @@ To remove a use limit or expiration date, set its flag to `null`.
 
 ## Output and errors
 
-On success, the tool prints compact JSON to standard output. Standard output is the stream that commands use for results.
+On success, the tool prints compact JSON to standard output.
 Use `--output json`, `--output json5`, or `--output cbor` to choose the format. These flags work before or after a command.
 JSON and JSON5 output is compact by default. Use `--pretty-print` or `--pp` to add indentation and line breaks.
 With `--pp`, JSON and JSON5 use syntax colors when standard output is a terminal. Pipes and redirected files stay plain by default.
@@ -116,21 +112,21 @@ JSON5 is a text format that allows unquoted field names and trailing commas.
 CBOR is a binary format for structured data. Its output contains raw bytes with no trailing newline.
 The `--pretty-print` and `--pp` flags have no effect on CBOR output.
 
-```powershell
-.\target\release\jinxxy.exe me --pretty-print
-.\target\release\jinxxy.exe products list --limit 10 --pp
-.\target\release\jinxxy.exe me --pp --color never
-.\target\release\jinxxy.exe me --output json5
-.\target\release\jinxxy.exe me --output json5 --pp
-.\target\release\jinxxy.exe me --output json5 --color never
+```bash
+jinxxy me --pretty-print
+jinxxy products list --limit 10 --pp
+jinxxy me --pp --color never
+jinxxy me --output json5
+jinxxy me --output json5 --pp
+jinxxy me --output json5 --color never
 ```
 
 You can pass this output to another command through a pipe. The tool sends errors to standard error, a separate stream for error messages.
 For CBOR, use a shell or consumer that preserves binary output.
-[PowerShell 7.4 or newer preserves bytes](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_redirection#redirecting-output-from-native-commands) with this redirection:
+In Bash, redirect CBOR output to a file:
 
-```powershell
-.\target\release\jinxxy.exe me --output cbor > me.cbor
+```bash
+jinxxy me --output cbor > me.cbor
 ```
 
 The exit code tells the calling program how the command ended:
@@ -152,10 +148,10 @@ Use `$jinxxy-cli` to select the installed skill in Codex.
 ## Build checks and tests
 
 Run the commands below from the project folder. They test the source format, report compiler warnings, and run the tests.
-The tests use local HTTP responses from httpmock. They also run the executable to test help and key status output.
+The tests use local HTTP responses. They also run the executable to test help and key status output.
 On Windows, a separate test entry tests saved keys in Credential Manager. It does not change your saved key.
 
-```powershell
+```bash
 cargo fmt --check
 cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
@@ -167,5 +163,3 @@ The tests do not send live requests to Jinxxy.
 
 The original schema came from [Jinxxy's published schema](https://api.creators.jinxxy.com/v1/openapi.json) on 2026-10-13 UTC.
 This copy uses plain English for descriptions and summaries. Its API paths, fields, examples, and rules remain the same.
-`src/cli.rs` defines the commands. `src/api.rs` sends HTTP requests and reads responses.
-`src/auth.rs` saves and reads the key through the keyring library.
