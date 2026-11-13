@@ -31,9 +31,11 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         run: |
+          export XDG_RUNTIME_DIR=$(mktemp -d)
+          export XDG_DATA_HOME=$(mktemp -d)
           dbus-run-session -- bash -euc '
-            export XDG_RUNTIME_DIR=$(mktemp -d)
             printf "%s" "jinxxy-ci-keyring" | gnome-keyring-daemon --unlock --components=secrets
+            gnome-keyring-daemon --start --components=secrets
             cargo test --locked --test auth -- --include-ignored
           '
   minimum-rust:
