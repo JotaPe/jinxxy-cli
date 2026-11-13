@@ -19,7 +19,7 @@ Run the commands below from the project folder. Cargo installs the executable in
 Make sure that this folder is on your `PATH`.
 
 First, create an API key in your Jinxxy dashboard.
-A scope is a permission assigned to an API key. Select the scopes that your commands require from the command table below.
+A scope is a permission assigned to an API key. See [API key scopes](#api-key-scopes) for examples.
 
 ```bash
 cargo install --path . --locked
@@ -31,6 +31,27 @@ jinxxy products list --page 1 --limit 10
 
 You can read help and test command arguments without an API key. During development, run a command with `cargo run -- <command>`.
 To build without installing, run `cargo build --release --locked`.
+
+## API key scopes
+
+For read-only access, enable these scopes when you create the key in your Jinxxy dashboard:
+
+```text
+products_read
+orders_read
+customers_read
+licenses_read
+discount_codes_read
+```
+
+To create or delete activations and manage discount codes, also enable:
+
+```text
+licenses_write
+discount_codes_write
+```
+
+These seven scopes cover every supported command. The `me` command works with any valid API key.
 
 ## Save your API key
 
