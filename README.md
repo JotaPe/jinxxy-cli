@@ -216,7 +216,7 @@ cargo install cargo-generate-rpm --version 0.21.1 --locked
 On Windows, install the .NET 10 SDK, then install WiX:
 
 ```bash
-dotnet tool install --tool-path target/wix wix --version 4.0.6 --allow-roll-forward
+dotnet tool install --tool-path .tools/wix wix --version 4.0.6 --allow-roll-forward
 ```
 
 On either platform, build the packages with:

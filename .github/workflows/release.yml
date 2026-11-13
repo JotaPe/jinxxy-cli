@@ -37,7 +37,7 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Install Windows build tools
         if: runner.os == 'Windows'
-        run: dotnet tool install --tool-path target/wix wix --version 4.0.6 --allow-roll-forward
+        run: dotnet tool install --tool-path .tools/wix wix --version 4.0.6 --allow-roll-forward
       - run: cargo test --workspace --locked
       - run: cargo dist
       - name: Test Windows installer

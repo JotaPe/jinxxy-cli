@@ -59,7 +59,7 @@ fn main() -> Result<()> {
     run(Command::new("cargo").args(["build", "--release", "--locked", "--bin", "jinxxy"]))?;
     let stem = format!("jinxxy-cli-{version}-{}-x86_64", env::consts::OS);
     if cfg!(windows) {
-        run(Command::new(root.join("target/wix/wix.exe"))
+        run(Command::new(root.join(".tools/wix/wix.exe"))
             .args([
                 "build",
                 "packaging/windows.wxs",
