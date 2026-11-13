@@ -17,9 +17,9 @@ fn windows_credential_store_saves_loads_and_removes_the_key() {
         auth,
     };
     use keyring::Entry;
-    use reqwest::Method;
     use serde_json::json;
     use std::time::{SystemTime, UNIX_EPOCH};
+    use ureq::http::Method;
 
     // A unique test entry leaves the user's saved credential untouched.
     let user = format!(

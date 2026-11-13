@@ -3,7 +3,7 @@
 Jinxxy CLI is a command-line tool that you run in a terminal. It uses the [Jinxxy Creator HTTP API](https://api.creators.jinxxy.com/v1/docs).
 An API is an interface that lets programs send requests. This tool supports all 18 operations in [the saved schema](jinxxy-openapi-13-10-2026.json), which describes API version 1.2.2.
 
-The tool requires Rust 1.88 or newer. It uses Clap to read command arguments and Reqwest to send HTTP requests.
+The tool requires Rust 1.88 or newer. It uses Clap to read command arguments and ureq to send HTTP requests.
 Serde and serde_json read and write JSON, a text format for structured data. serde_urlencoded prepares URL query text. Chrono reads dates and times.
 Rust structures and enums represent command arguments and request data. The tool prints API responses as JSON without changes to their fields.
 

@@ -2,9 +2,9 @@ use crate::api::Request;
 use anyhow::Result;
 use chrono::{DateTime, FixedOffset};
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use reqwest::Method;
 use serde::Serialize;
 use std::{num::NonZeroU32, str::FromStr};
+use ureq::http::Method;
 
 #[derive(Parser, Debug)]
 #[command(

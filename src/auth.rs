@@ -1,8 +1,8 @@
 use anyhow::{Context, Result, bail, ensure};
 use keyring::{Entry, Error};
-use reqwest::header::HeaderValue;
 use serde_json::{Value, json};
 use std::io::{self, BufRead};
+use ureq::http::header::HeaderValue;
 
 use crate::cli::AuthCommand;
 

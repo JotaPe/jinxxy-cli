@@ -118,10 +118,13 @@ fn every_api_operation_has_a_command() {
             let when = when
                 .method(api_request.method.as_str())
                 .path(&request_path)
-                .header("x-api-key", "test-key");
+                .header("x-api-key", "test-key")
+                .header("accept", "application/json");
             if let Some(body) = &api_request.body {
                 when.header("content-type", "application/json")
                     .json_body(body.clone());
+            } else {
+                when.header_missing("content-type");
             }
             then.status(200).json_body(json!({ "id": "123" }));
         });
@@ -308,6 +311,44 @@ fn a_success_response_must_contain_valid_json() {
     let error = api.execute(request_from_args(&["me"])).unwrap_err();
     assert!(error.to_string().contains("Jinxxy returned invalid JSON."));
     mock.assert_calls(1);
+}
+
+#[test]
+fn responses_larger_than_ten_megabytes_are_not_truncated() {
+    let server = MockServer::start();
+    let data = json!({ "description": "a".repeat(10 * 1024 * 1024 + 1) });
+    let mock = server.mock(|when, then| {
+        when.method("GET").path("/v1/products/123");
+        then.status(200).json_body(data.clone());
+    });
+    let api = Api::with_base_url("test-key", &server.url("/v1")).unwrap();
+    assert_eq!(
+        api.execute(request_from_args(&["products", "get", "123"]))
+            .unwrap(),
+        data
+    );
+    mock.assert_calls(1);
+}
+
+#[test]
+fn connection_errors_do_not_expose_the_key_or_request_url() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/v1", listener.local_addr().unwrap());
+    drop(listener);
+    let api = Api::with_base_url("private-api-key", &url).unwrap();
+    let error = api
+        .execute(request_from_args(&[
+            "licenses",
+            "list",
+            "--key",
+            "private-license-key",
+        ]))
+        .unwrap_err();
+    let message = format!("{error:#}");
+    assert!(message.contains("The request failed to reach the Jinxxy API"));
+    for private in ["private-api-key", "private-license-key", &url] {
+        assert!(!message.contains(private));
+    }
 }
 
 #[test]

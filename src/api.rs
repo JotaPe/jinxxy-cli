@@ -1,12 +1,13 @@
 use anyhow::{Context, Result, bail, ensure};
-use reqwest::{
-    Method, Url,
-    blocking::{Client, Response},
-    header::{HeaderMap, HeaderValue},
-};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::time::Duration;
+use ureq::{
+    Agent, Body, SendBody,
+    http::{self, Method, Response, header::HeaderValue},
+    tls::{RootCerts, TlsConfig, TlsProvider},
+};
+use url::Url;
 
 pub const BASE_URL: &str = "https://api.creators.jinxxy.com/v1";
 
@@ -44,7 +45,8 @@ impl Request {
 
 /// A client that sends requests with a Jinxxy API key.
 pub struct Api {
-    client: Client,
+    client: Agent,
+    api_key: HeaderValue,
     base_url: Url,
 }
 
@@ -58,38 +60,48 @@ impl Api {
             !api_key.trim().is_empty(),
             "Set JINXXY_API_KEY to your Jinxxy Creator API key."
         );
-        let mut headers = HeaderMap::new();
         let mut api_key_header = HeaderValue::from_str(api_key)
             .context("JINXXY_API_KEY contains characters that an HTTP header cannot use.")?;
         api_key_header.set_sensitive(true);
-        headers.insert("x-api-key", api_key_header);
-        headers.insert("accept", HeaderValue::from_static("application/json"));
-        let client = Client::builder()
-            .default_headers(headers)
-            .timeout(Duration::from_secs(30))
-            .redirect(reqwest::redirect::Policy::none())
-            .retry(reqwest::retry::never())
+        let client = Agent::config_builder()
+            .timeout_global(Some(Duration::from_secs(30)))
+            .max_redirects(0)
+            .http_status_as_error(false)
+            .tls_config(
+                TlsConfig::builder()
+                    .provider(TlsProvider::NativeTls)
+                    .root_certs(RootCerts::PlatformVerifier)
+                    .build(),
+            )
             .build()
-            .context("The HTTP client failed to start.")?;
+            .new_agent();
         Ok(Self {
             client,
+            api_key: api_key_header,
             base_url: Url::parse(base_url)?,
         })
     }
 
     pub fn execute(&self, request: Request) -> Result<Value> {
         let url = self.request_url(&request)?;
-        let mut builder = self.client.request(request.method, url);
-        if let Some(body) = request.body {
-            builder = builder.json(&body);
-        }
-        let response = builder.send().map_err(|error| {
-            let message = if error.is_timeout() {
+        let mut builder = http::Request::builder()
+            .method(request.method)
+            .uri(url.as_str())
+            .header("x-api-key", self.api_key.clone())
+            .header("accept", "application/json");
+        let body = if let Some(body) = request.body {
+            builder = builder.header("content-type", "application/json");
+            SendBody::from_json(&body)?
+        } else {
+            SendBody::none()
+        };
+        let response = self.client.run(builder.body(body)?).map_err(|error| {
+            let message = if matches!(error, ureq::Error::Timeout(_)) {
                 "The Jinxxy API request timed out after 30 seconds"
             } else {
                 "The request failed to reach the Jinxxy API"
             };
-            anyhow::anyhow!("{message}: {}", error.without_url())
+            anyhow::anyhow!("{message}: {error}")
         })?;
         read_response(response)
     }
@@ -114,11 +126,13 @@ impl Api {
     }
 }
 
-fn read_response(response: Response) -> Result<Value> {
-    let status = response.status();
-    let headers = response.headers().clone();
-    let bytes = response
-        .bytes()
+fn read_response(response: Response<Body>) -> Result<Value> {
+    let (parts, mut body) = response.into_parts();
+    let status = parts.status;
+    let headers = parts.headers;
+    let bytes = body
+        .with_config()
+        .read_to_vec()
         .context("The tool failed to read the API response.")?;
     let data = if bytes.is_empty() {
         json!({ "success": status.is_success() })
