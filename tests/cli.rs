@@ -398,6 +398,10 @@ fn auth_status_reports_an_environment_override_without_printing_the_key() {
     let status = Command::new(binary)
         .args(["auth", "status"])
         .env("JINXXY_API_KEY", "private-test-key")
+        .env(
+            "DBUS_SESSION_BUS_ADDRESS",
+            "unix:path=/jinxxy-no-session-bus",
+        )
         .output()
         .unwrap();
     assert!(status.status.success());

@@ -3,9 +3,18 @@
 Jinxxy CLI is a command-line tool for the [Jinxxy Creator API](https://api.creators.jinxxy.com/v1/docs).
 It supports all 18 operations in [the saved schema](jinxxy-openapi-13-10-2026.json) for API version 1.2.2.
 
+Windows and Linux are supported. macOS support is experimental and untested.
+
 ## Build and run
 
 Use Rust 1.88 or newer to build the tool.
+On Linux, install a C compiler, `pkg-config`, and OpenSSL development headers. On Debian or Ubuntu:
+
+```bash
+sudo apt-get install build-essential pkg-config libssl-dev
+```
+
+On macOS, install the Xcode Command Line Tools before building.
 Run the commands below from the project folder. Cargo installs the executable in its binary folder.
 Make sure that this folder is on your `PATH`.
 
@@ -28,6 +37,9 @@ To build without installing, run `cargo build --release --locked`.
 Run `jinxxy auth login` and paste your key at the prompt. The prompt hides your input.
 The tool saves the key in Windows Credential Manager, macOS Keychain, or Linux Secret Service.
 Later commands read this key automatically, from any project folder.
+
+On Linux, saved keys require an unlocked Secret Service, such as GNOME Keyring, and a D-Bus session.
+For servers and containers without these services, set `JINXXY_API_KEY` through your shell or automation system.
 
 ```bash
 jinxxy auth login
@@ -149,12 +161,19 @@ Use `$jinxxy-cli` to select the installed skill in Codex.
 
 Run the commands below from the project folder. They test the source format, report compiler warnings, and run the tests.
 The tests use local HTTP responses. They also run the executable to test help and key status output.
-On Windows, a separate test entry tests saved keys in Credential Manager. It does not change your saved key.
+The credential-store test uses a separate entry. It does not change your saved key.
 
 ```bash
 cargo fmt --check
 cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
+```
+
+On Linux and macOS, the credential-store test is skipped by default because it requires an unlocked credential store.
+To include it from a session with an unlocked store, run:
+
+```bash
+cargo test --locked --test auth -- --include-ignored
 ```
 
 The tests cover every operation in `jinxxy-openapi-13-10-2026.json`. They test URL text encoding, JSON request data, omitted fields, explicit `null` values, argument rules, and API errors.

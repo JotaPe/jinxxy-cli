@@ -8,9 +8,9 @@ fn empty_and_invalid_keys_are_rejected() {
     assert!(auth::validate_key("test-key").is_ok());
 }
 
-#[cfg(windows)]
 #[test]
-fn windows_credential_store_saves_loads_and_removes_the_key() {
+#[cfg_attr(not(windows), ignore = "requires an unlocked credential store")]
+fn credential_store_saves_loads_and_removes_the_key() {
     use httpmock::MockServer;
     use jinxxy_cli::{
         api::{Api, Request},
@@ -98,7 +98,6 @@ fn windows_credential_store_saves_loads_and_removes_the_key() {
     );
 }
 
-#[cfg(windows)]
 #[test]
 fn another_process_reads_the_saved_key() {
     let Ok(user) = std::env::var("JINXXY_TEST_CREDENTIAL_NAME") else {
