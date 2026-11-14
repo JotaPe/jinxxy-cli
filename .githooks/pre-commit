@@ -1,0 +1,41 @@
+#!/bin/sh
+
+printf '%s\n' 'Running rustfmt...'
+if cargo fmt --all --check; then
+    printf '%s\n' 'rustfmt passed.'
+else
+    printf '%s\n' 'Warning: rustfmt reported formatting issues. The commit will continue.' >&2
+fi
+
+printf '%s\n' 'Running Clippy before commit...'
+if cargo clippy --workspace --all-targets --locked -- -D warnings; then
+    printf '%s\n' 'Clippy passed.'
+else
+    printf '%s\n' 'Warning: Clippy reported issues. The commit will continue.' >&2
+fi
+
+printf '%s\n' 'Running rust-analyzer diagnostics...'
+rust_analyzer=$(command -v rust-analyzer 2>/dev/null || rustup which rust-analyzer 2>/dev/null || true)
+if [ -n "$rust_analyzer" ]; then
+    if "$rust_analyzer" diagnostics .; then
+        printf '%s\n' 'rust-analyzer passed.'
+    else
+        printf '%s\n' 'Warning: rust-analyzer reported issues. The commit will continue.' >&2
+    fi
+else
+    printf '%s\n' 'Warning: rust-analyzer is not installed. Skipping diagnostics.' >&2
+fi
+
+printf '%s\n' 'Running cargo-machete...'
+cargo_machete=$(command -v cargo-machete 2>/dev/null || [ -x "$HOME/.cargo/bin/cargo-machete" ] && printf '%s' "$HOME/.cargo/bin/cargo-machete" || true)
+if [ -n "$cargo_machete" ]; then
+    if "$cargo_machete"; then
+        printf '%s\n' 'cargo-machete passed.'
+    else
+        printf '%s\n' 'Warning: cargo-machete reported issues. The commit will continue.' >&2
+    fi
+else
+    printf '%s\n' 'Warning: cargo-machete is not installed. Skipping dependency checks.' >&2
+fi
+
+exit 0
