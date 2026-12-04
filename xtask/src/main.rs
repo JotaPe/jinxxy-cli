@@ -11,10 +11,23 @@ fn run(command: &mut Command) -> Result<()> {
 }
 
 fn main() -> Result<()> {
-    if let Some(argument) = env::args().nth(1) {
+    let mut arguments = env::args().skip(1);
+    if let Some(argument) = arguments.next() {
+        ensure!(
+            arguments.next().is_none(),
+            "Only one argument is supported."
+        );
+        if argument == "hooks" {
+            let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .parent()
+                .context("Could not find the workspace directory.")?;
+            return run(Command::new("sh")
+                .arg(root.join(".githooks/pre-commit"))
+                .current_dir(root));
+        }
         if argument == "--help" || argument == "-h" {
             println!(
-                "cargo dist\nBuild native Windows MSI or Linux DEB, RPM, and tar.xz packages in dist/."
+                "cargo dist\nBuild native Windows MSI or Linux DEB, RPM, and tar.xz packages in dist/.\n\ncargo run --locked --package xtask -- hooks\nRun the pre-commit checks. Failures print warnings and do not stop the command."
             );
             return Ok(());
         }
@@ -24,7 +37,9 @@ fn main() -> Result<()> {
         matches!(env::consts::OS, "windows" | "linux") && env::consts::ARCH == "x86_64",
         "Release packaging supports x86_64 Windows and Linux only."
     );
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .context("Could not find the workspace directory.")?;
     env::set_current_dir(root)?;
     let metadata = Command::new("cargo")
         .args(["metadata", "--no-deps", "--format-version", "1", "--locked"])
@@ -98,7 +113,8 @@ fn main() -> Result<()> {
             .arg(dist.join(format!("{stem}.tar.xz")))
             .arg("-C")
             .arg(stage)
-            .arg(&stem))?;
+            .arg(format!("{stem}/jinxxy"))
+            .arg(format!("{stem}/README.md")))?;
     }
     println!("Packages are in {}", dist.display());
     Ok(())
