@@ -13,7 +13,16 @@ Open a new terminal after installation.
 
 On Linux, install the DEB with `apt` or the RPM with `dnf`. You can also extract the tar.xz archive.
 Linux release binaries require glibc and OpenSSL 3. Saved keys also need the services described below.
-For macOS, build from source. No macOS packages are provided.
+For macOS, build from source or use Nix. No macOS release packages are provided.
+
+To install with Nix, enable flakes and run:
+
+```bash
+nix profile install github:JotaPe/jinxxy-cli
+```
+
+To run the tool without installing it, use `nix run github:JotaPe/jinxxy-cli -- --help`.
+On macOS, the Nix package is experimental and untested.
 
 ## Build and run
 
