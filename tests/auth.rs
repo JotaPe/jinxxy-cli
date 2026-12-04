@@ -12,6 +12,7 @@ fn empty_and_invalid_keys_are_rejected() {
 #[cfg_attr(not(windows), ignore = "requires an unlocked credential store")]
 fn credential_store_saves_loads_and_removes_the_key() {
     use httpmock::MockServer;
+    use jinxxy_api::Method;
     use jinxxy_cli::{
         api::{Api, Request},
         auth,
@@ -19,7 +20,6 @@ fn credential_store_saves_loads_and_removes_the_key() {
     use keyring::Entry;
     use serde_json::json;
     use std::time::{SystemTime, UNIX_EPOCH};
-    use ureq::http::Method;
 
     // A unique test entry leaves the user's saved credential untouched.
     let user = format!(

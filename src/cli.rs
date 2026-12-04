@@ -5,9 +5,9 @@ use crate::{
 use anyhow::Result;
 use chrono::{DateTime, FixedOffset};
 use clap::{Args, Parser, Subcommand, ValueEnum};
+use jinxxy_api::endpoints::{self, Collection};
 use serde::Serialize;
 use std::{num::NonZeroU32, str::FromStr};
-use ureq::http::Method;
 
 #[derive(Parser, Debug)]
 #[command(
@@ -362,10 +362,10 @@ pub enum DiscountCommand {
 }
 
 impl ReadCommand {
-    fn request(self, resource: &str) -> Result<Request> {
+    fn request(self, collection: Collection) -> Result<Request> {
         match self {
-            Self::List(query) => Request::new(Method::GET, &[resource]).query(query),
-            Self::Get { id } => Ok(Request::new(Method::GET, &[resource, &id])),
+            Self::List(query) => collection.list().query(query),
+            Self::Get { id } => Ok(collection.get(&id)),
         }
     }
 }
@@ -375,10 +375,10 @@ impl Command {
     pub fn request(self) -> Result<Request> {
         match self {
             Self::Auth { .. } => anyhow::bail!("Auth commands do not send API requests."),
-            Self::Me => Ok(Request::new(Method::GET, &["me"])),
-            Self::Products { command } => command.request("products"),
-            Self::Orders { command } => command.request("orders"),
-            Self::Customers { command } => command.request("customers"),
+            Self::Me => Ok(endpoints::me()),
+            Self::Products { command } => command.request(Collection::Products),
+            Self::Orders { command } => command.request(Collection::Orders),
+            Self::Customers { command } => command.request(Collection::Customers),
             Self::Licenses { command } => command.request(),
             Self::Activations { command } => command.request(),
             Self::DiscountCodes { command } => command.request(),
@@ -389,8 +389,8 @@ impl Command {
 impl LicenseCommand {
     fn request(self) -> Result<Request> {
         match self {
-            Self::List(query) => Request::new(Method::GET, &["licenses"]).query(query),
-            Self::Get { id } => Ok(Request::new(Method::GET, &["licenses", &id])),
+            Self::List(query) => Collection::Licenses.list().query(query),
+            Self::Get { id } => Ok(Collection::Licenses.get(&id)),
         }
     }
 }
@@ -399,33 +399,20 @@ impl ActivationCommand {
     fn request(self) -> Result<Request> {
         match self {
             Self::List { license_id, query } => {
-                Request::new(Method::GET, &["licenses", &license_id, "activations"]).query(query)
+                endpoints::list_activations(&license_id).query(query)
             }
             Self::Get {
                 license_id,
                 activation_id,
-            } => Ok(Request::new(
-                Method::GET,
-                &["licenses", &license_id, "activations", &activation_id],
-            )),
-            Self::Delete {
-                license_id,
-                activation_id,
-            } => Ok(Request::new(
-                Method::DELETE,
-                &["licenses", &license_id, "activations", &activation_id],
-            )),
+            } => Ok(endpoints::get_activation(&license_id, &activation_id)),
             Self::Create {
                 license_id,
                 description,
-            } => {
-                #[derive(Serialize)]
-                struct Activation {
-                    description: String,
-                }
-                Request::new(Method::POST, &["licenses", &license_id, "activations"])
-                    .json(Activation { description })
-            }
+            } => endpoints::create_activation(&license_id, &description),
+            Self::Delete {
+                license_id,
+                activation_id,
+            } => Ok(endpoints::delete_activation(&license_id, &activation_id)),
         }
     }
 }
@@ -433,13 +420,11 @@ impl ActivationCommand {
 impl DiscountCommand {
     fn request(self) -> Result<Request> {
         match self {
-            Self::List(query) => Request::new(Method::GET, &["discount_codes"]).query(query),
-            Self::Get { id } => Ok(Request::new(Method::GET, &["discount_codes", &id])),
-            Self::Create(body) => Request::new(Method::POST, &["discount_codes"]).json(body),
-            Self::Update { id, fields } => {
-                Request::new(Method::PATCH, &["discount_codes", &id]).json(fields)
-            }
-            Self::Delete { id } => Ok(Request::new(Method::DELETE, &["discount_codes", &id])),
+            Self::List(query) => Collection::DiscountCodes.list().query(query),
+            Self::Get { id } => Ok(Collection::DiscountCodes.get(&id)),
+            Self::Create(body) => endpoints::create_discount_code(body),
+            Self::Update { id, fields } => endpoints::update_discount_code(&id, fields),
+            Self::Delete { id } => Ok(endpoints::delete_discount_code(&id)),
         }
     }
 }

@@ -43,7 +43,20 @@ impl Request {
     }
 }
 
-/// A client that sends requests with a Jinxxy API key.
+/// Check that a key can be sent as an HTTP header without contacting the API.
+pub fn validate_key(key: &str) -> Result<()> {
+    key_header(key).map(|_| ())
+}
+
+fn key_header(key: &str) -> Result<HeaderValue> {
+    ensure!(!key.trim().is_empty(), "The API key is empty.");
+    let mut header =
+        HeaderValue::from_str(key).context("The API key contains invalid characters.")?;
+    header.set_sensitive(true);
+    Ok(header)
+}
+
+/// A blocking client that sends requests with a Jinxxy API key.
 pub struct Api {
     client: Agent,
     api_key: HeaderValue,
@@ -55,14 +68,9 @@ impl Api {
         Self::with_base_url(api_key, BASE_URL)
     }
 
+    /// Use a custom API base URL, including its version path. Only use a server you trust with your key.
     pub fn with_base_url(api_key: &str, base_url: &str) -> Result<Self> {
-        ensure!(
-            !api_key.trim().is_empty(),
-            "Set JINXXY_API_KEY to your Jinxxy Creator API key."
-        );
-        let mut api_key_header = HeaderValue::from_str(api_key)
-            .context("JINXXY_API_KEY contains characters that an HTTP header cannot use.")?;
-        api_key_header.set_sensitive(true);
+        let api_key_header = key_header(api_key)?;
         let client = Agent::config_builder()
             .timeout_global(Some(Duration::from_secs(30)))
             .max_redirects(0)
@@ -82,6 +90,7 @@ impl Api {
         })
     }
 
+    /// Send one request and return its JSON response. An empty success response becomes `{"success":true}`.
     pub fn execute(&self, request: Request) -> Result<Value> {
         let url = self.request_url(&request)?;
         let mut builder = http::Request::builder()

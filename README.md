@@ -42,6 +42,11 @@ jinxxy products list --page 1 --limit 10
 You can read help and test command arguments without an API key. During development, run a command with `cargo run -- <command>`.
 To build without installing, run `cargo build --release --locked`.
 
+## Use the Rust library
+
+To call the API from another Rust project, use [`jinxxy-api`](crates/jinxxy-api/README.md).
+The library uses the same client as the CLI and does not require a saved key.
+
 ## API key scopes
 
 For read-only access, enable these scopes when you create the key in your Jinxxy dashboard:

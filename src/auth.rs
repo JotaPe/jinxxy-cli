@@ -1,8 +1,7 @@
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, bail};
 use keyring::{Entry, Error};
 use serde_json::{Value, json};
 use std::io::{self, BufRead};
-use ureq::http::header::HeaderValue;
 
 use crate::cli::AuthCommand;
 
@@ -18,11 +17,7 @@ pub fn environment_key() -> Result<Option<String>> {
     }
 }
 
-pub fn validate_key(key: &str) -> Result<()> {
-    ensure!(!key.trim().is_empty(), "The API key is empty.");
-    HeaderValue::from_str(key).context("The API key contains invalid characters.")?;
-    Ok(())
-}
+pub use jinxxy_api::validate_key;
 
 pub fn saved_key(entry: &Entry) -> Result<Option<String>> {
     match entry.get_password() {
