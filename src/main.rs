@@ -9,7 +9,7 @@ use std::{io, process::ExitCode};
 fn run() -> anyhow::Result<()> {
     let cli = Cli::parse();
     let response = match cli.command {
-        Command::Auth { command } => auth::execute(command)?,
+        Command::Auth { command } => auth::execute(&command)?,
         command => {
             let request = command.request()?;
             let api_key = auth::load_key()?;

@@ -61,17 +61,17 @@ pub fn logout(entry: &Entry) -> Result<bool> {
     }
 }
 
-pub fn status(environment: Option<String>, entry: &Entry) -> Result<Value> {
+pub fn status(environment: Option<&str>, entry: &Entry) -> Result<Value> {
     if environment.is_some() {
         return Ok(json!({ "source": "environment" }));
     }
     Ok(json!({ "source": if saved_key(entry)?.is_some() { "saved" } else { "none" } }))
 }
 
-pub fn execute(command: AuthCommand) -> Result<Value> {
+pub fn execute(command: &AuthCommand) -> Result<Value> {
     match command {
         AuthCommand::Login { stdin } => {
-            let key = if stdin {
+            let key = if *stdin {
                 let mut key = String::new();
                 io::stdin()
                     .lock()

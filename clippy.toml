@@ -1,0 +1,8 @@
+# Maximum preferred function size
+too-many-lines-threshold = 90
+
+# Encourage grouping coherent arguments
+too-many-arguments-threshold = 6
+
+# Detect heavily nested generic type expressions
+type-complexity-threshold = 175
